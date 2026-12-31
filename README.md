@@ -1,7 +1,7 @@
 # Free Resource Entry
 
-A static resource-sharing website. The visitor supplies a matching post URL, may choose to follow the publisher voluntarily, and can open the configured resource.
+A static resource-sharing website. Open a configured resource link, optionally follow the publisher, and continue to the displayed destination. No post URL input is required.
 
-No sign-in, no X API, no server-side verification, no automatic follow. The destination domain is displayed before an external click. Link parameters are public and editable, not a verified authorization mechanism. Do not include secrets or private links. Use only lawful, accurate publicly available resources.
+No X API, no server-side identity or follow verification, no automatic follow. Link parameters are public and editable, not an authorization mechanism. Do not include secrets or private links. Use only lawful, accurate public resources.
 
-Deploy with GitHub Pages from the repository root. This package contains only the visitor UI, CSS and JS.
+Deploy with GitHub Pages from the repository root. The public files contain only the visitor UI.
