@@ -1,23 +1,25 @@
 const RESOURCES={photopea:{name:"Photopea",description:"在线图片编辑器，支持常见设计文件、图层与图片处理。",url:"https://www.photopea.com/",conditions:"免费基础编辑 · 含广告及付费选项",icon:"P"},excalidraw:{name:"Excalidraw",description:"手绘风格在线白板，适合画流程、草图和思维图。",url:"https://excalidraw.com/",conditions:"免费开源基础编辑 · Plus 服务另收费",icon:"E"}};
-function parsePost(str){try{const u=new URL(str.trim());if(u.protocol!=="https:"||u.username||u.password||u.port||!["x.com","www.x.com","twitter.com","www.twitter.com","mobile.twitter.com"].includes(u.hostname.toLowerCase()))return null;const m=u.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/status\/([0-9]{1,25})\/?$/);return m?{handle:m[1].toLowerCase(),id:m[2],url:"https://x.com/"+m[1].toLowerCase()+"/status/"+m[2]}:null}catch{return null}}
 function validResource(k){return Object.prototype.hasOwnProperty.call(RESOURCES,k)?RESOURCES[k]:null}
 function cleanText(v,max,required=false){if(typeof v!=="string")return null;const t=v.trim();return t.length<=max&&(!required||t.length>0)&&!/[\u0000-\u001f\u007f]/.test(t)?t:null}
 function safeTarget(val){try{if(typeof val!=="string"||val.length>1000||/[\u0000-\u001f\u007f]/.test(val))return null;const u=new URL(val.trim());const h=u.hostname.toLowerCase().replace(/\.$/,"");if(u.protocol!=="https:"||u.username||u.password||u.port||!/^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/.test(h)||/(^|\.)(localhost|local|internal|lan|test|invalid|example|onion|home|corp)$/.test(h)||h.endsWith(".localdomain"))return null;return u.href}catch{return null}}
 function getCustom(q){const tag=cleanText(q.tag||"",30),title=cleanText(q.title,60,true),intro=cleanText(q.intro,180,true),url=safeTarget(q.target);return tag!==null&&title&&intro&&url?{tag,name:title,description:intro,url,conditions:""}:null}
-function getCampaign(h,p,r,custom){const a=parsePost(p);const k=h.trim().replace(/^@/,"").toLowerCase();const selected=custom?getCustom(custom):validResource(r);return /^[a-z0-9_]{1,15}$/.test(k)&&a&&a.handle===k&&selected?{handle:k,id:a.id,post:a.url,key:custom?"custom":r,resource:selected}:null}
-if(typeof module!=="undefined")module.exports={parsePost,getCampaign,RESOURCES,safeTarget,getCustom};
+function getCampaign(h,r,custom){const k=h.trim().replace(/^@/,"").toLowerCase();const selected=custom?getCustom(custom):validResource(r);return /^[a-z0-9_]{1,15}$/.test(k)&&selected?{handle:k,key:custom?"custom":r,resource:selected}:null}
+if(typeof module!=="undefined")module.exports={getCampaign,RESOURCES,safeTarget,getCustom};
 if(typeof document!=="undefined"){
 const $=id=>document.getElementById(id);
 async function copy(value,msg){try{await navigator.clipboard.writeText(value);$(msg).textContent="已复制"}catch{$(msg).textContent="请手动复制网址。"}}
-const qs=new URLSearchParams(location.search),campaign=getCampaign(qs.get("author")||"",qs.get("post")||"",qs.get("resource")||"",qs.get("resource")==="custom"?{tag:qs.get("tag")||"",title:qs.get("title"),intro:qs.get("intro"),target:qs.get("target")}:null);let selected=null,visitedAt=0;
-function stage(n){try{if(campaign)sessionStorage.setItem("pass:"+campaign.post+":"+campaign.resource.url+":"+campaign.resource.name,String(n))}catch{};["one","two","three"].forEach((s,i)=>$(s).hidden=i!==n-1);document.querySelectorAll(".progress b").forEach((b,i)=>b.classList.toggle("active",i<n));$("step").textContent="步骤 "+n+" / 3";}
-function showCampaign(c){selected=c.resource;$("found").textContent="已匹配帖子链接";$("follow").hidden=false;$("follow").href="https://x.com/intent/follow?screen_name="+encodeURIComponent(c.handle);$("follow").textContent="关注 @"+c.handle;$("followstatus").textContent="";stage(2)}
-$("lookup").addEventListener("submit",e=>{e.preventDefault();const p=parsePost($("post").value);if(!p){$("error").textContent="请输入有效的 X 帖子链接。";return}if(!campaign||p.id!==campaign.id||p.handle!==campaign.handle){$("error").textContent="未找到对应资源，请从资源分享入口打开并核对帖子链接。";return}$("error").textContent="";showCampaign(campaign)});
+const qs=new URLSearchParams(location.search),campaign=getCampaign(qs.get("author")||"",qs.get("resource")||"",qs.get("resource")==="custom"?{tag:qs.get("tag")||"",title:qs.get("title"),intro:qs.get("intro"),target:qs.get("target")}:null);
+if(!campaign){$("empty").hidden=false;$("step").hidden=true;document.querySelector(".progress").hidden=true;}
+else{
+const selected=campaign.resource;let visitedAt=0;
+const key="pass-v4:"+campaign.handle+":"+selected.url+":"+selected.name;
+function stage(n){try{sessionStorage.setItem(key,String(n))}catch{};["two","three"].forEach((s,i)=>$(s).hidden=i!==n-1);document.querySelectorAll(".progress b").forEach((b,i)=>b.classList.toggle("active",i<n));$("step").textContent="步骤 "+n+" / 2";}
+$("follow").hidden=false;$("follow").href="https://x.com/intent/follow?screen_name="+encodeURIComponent(campaign.handle);$("follow").textContent="关注 @"+campaign.handle;
 $("follow").onclick=()=>{visitedAt=Date.now();$("followstatus").textContent="返回后可继续查看资源。"};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&visitedAt)$("followstatus").textContent="欢迎回来，点击继续查看资源。"});
-$("continue").onclick=()=>{if(!selected)return;$("name").textContent=selected.name;$("description").textContent=selected.description;$("conditions").textContent=selected.conditions;$("destination").textContent="目标网址："+new URL(selected.url).hostname;$("resource").href=selected.url;stage(3)};
-document.querySelectorAll(".reset").forEach(b=>b.onclick=()=>{stage(1);$("post").focus()});
-$("copyresource").onclick=()=>copy(selected.url,"copymsg");
-if(campaign){const r=campaign.resource;$("mode").textContent=r.name+(campaign.key==="custom"?"":" · 免费资源入口");if(r.tag){$("resourceTag").textContent=r.tag;$("resourceTag").hidden=false;}if(campaign.key==="custom"){$("resourceIntro").textContent=r.description;$("resourceIntro").hidden=false;}$("post").placeholder=campaign.post;}
-let saved=0;try{if(campaign)saved=Number(sessionStorage.getItem("pass:"+campaign.post+":"+campaign.resource.url+":"+campaign.resource.name))}catch{};stage(1);if(campaign&&saved>=2){showCampaign(campaign);if(saved===3)$("continue").click()}
+$("continue").onclick=()=>{$("name").textContent=selected.name;$("description").textContent=selected.description;$("conditions").textContent=selected.conditions;$("destination").textContent="目标网址："+new URL(selected.url).hostname;$("resource").href=selected.url;if(campaign.key==="custom"){$("name").hidden=true;$("description").hidden=true;}stage(2)};
+document.querySelectorAll(".reset").forEach(b=>b.onclick=()=>stage(1));$("copyresource").onclick=()=>copy(selected.url,"copymsg");
+$("mode").textContent=selected.name+(campaign.key==="custom"?"":" · 免费资源入口");if(selected.tag){$("resourceTag").textContent=selected.tag;$("resourceTag").hidden=false;}if(campaign.key==="custom"){$("resourceIntro").textContent=selected.description;$("resourceIntro").hidden=false;}
+let saved=0;try{saved=Number(sessionStorage.getItem(key))}catch{};stage(1);if(saved===2)$("continue").click();
+}
 }
